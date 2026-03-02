@@ -1,0 +1,850 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Sequence Sprint! Days & Months (Drag & Drop + Timer + Pronunciation)</title>
+<style>
+  :root { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; }
+  body { margin:0; background:#070a14; color:#fff; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 14px; }
+  header { display:flex; gap:12px; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; }
+  h1 { margin:0; font-size: 20px; }
+  .sub { margin:4px 0 0; font-size:12px; color: rgba(255,255,255,.78); font-weight: 700; }
+
+  .bar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  select, button, input[type="number"]{
+    border:0; border-radius: 12px; padding: 10px 12px; font-weight: 900;
+  }
+  select, input[type="number"] { background:#fff; color:#111; }
+  button { background:#fff; color:#111; cursor:pointer; }
+  button.secondary { background: rgba(255,255,255,.10); color:#fff; border:1px solid rgba(255,255,255,.18); }
+  button:disabled { opacity:.55; cursor:not-allowed; }
+
+  .panel {
+    margin-top:12px;
+    background: rgba(255,255,255,.06);
+    border: 1px solid rgba(255,255,255,.12);
+    border-radius: 16px;
+    padding: 12px;
+  }
+
+  .hud { display:flex; gap:10px; flex-wrap:wrap; align-items:center; justify-content:space-between; }
+  .pill {
+    background: rgba(255,255,255,.10);
+    border: 1px solid rgba(255,255,255,.12);
+    padding: 8px 10px;
+    border-radius: 999px;
+    font-weight: 950;
+  }
+
+  .promptRow { margin-top: 10px; display:flex; gap:12px; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; }
+  .prompt { font-size: 16px; font-weight: 950; margin: 0; }
+  .instruction { margin: 6px 0 0; font-weight: 800; color: rgba(255,255,255,.86); line-height: 1.35; }
+
+  .grid {
+    display:grid;
+    grid-template-columns: 1.1fr 1fr;
+    gap: 12px;
+    margin-top: 12px;
+  }
+  @media (max-width: 880px) {
+    .grid { grid-template-columns: 1fr; }
+  }
+
+  .zone {
+    background: rgba(255,255,255,.05);
+    border: 1px solid rgba(255,255,255,.12);
+    border-radius: 16px;
+    padding: 12px;
+    min-height: 220px;
+  }
+  .zoneTitle { font-weight: 950; margin: 0 0 10px; display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+  .zoneTitle span { color: rgba(255,255,255,.82); font-weight: 800; }
+
+  .bank {
+    display:flex;
+    flex-wrap:wrap;
+    gap: 10px;
+    justify-content: flex-start;
+    align-items: flex-start;
+  }
+
+  .slots {
+    display:grid;
+    gap: 10px;
+  }
+  .slots.days { grid-template-columns: repeat(4, minmax(140px, 1fr)); }
+  .slots.months { grid-template-columns: repeat(4, minmax(140px, 1fr)); }
+  @media (max-width: 880px) {
+    .slots.days, .slots.months { grid-template-columns: repeat(2, minmax(140px, 1fr)); }
+  }
+
+  .card {
+    background: rgba(255,255,255,.92);
+    color:#0b1020;
+    border-radius: 14px;
+    padding: 10px 12px;
+    font-weight: 950;
+    cursor: grab;
+    user-select:none;
+    min-width: 140px;
+    box-shadow: 0 12px 24px rgba(0,0,0,.25);
+    border: 3px solid transparent;
+    position: relative;
+    touch-action: none;
+  }
+  .card:active { cursor: grabbing; }
+  .card small {
+    display:block;
+    font-weight: 800;
+    color: rgba(11,16,32,.72);
+    margin-top: 3px;
+  }
+  .card .speaker {
+    position:absolute;
+    top: 8px;
+    right: 10px;
+    font-size: 14px;
+    opacity: .75;
+  }
+
+  .slot {
+    background: rgba(255,255,255,.06);
+    border: 2px dashed rgba(255,255,255,.28);
+    border-radius: 14px;
+    min-height: 54px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding: 6px;
+    transition: transform .08s ease, border-color .12s ease, background .12s ease;
+  }
+  .slot.over {
+    transform: scale(1.01);
+    border-color: rgba(34,197,94,.9);
+    background: rgba(34,197,94,.10);
+  }
+  .slotLabel {
+    font-weight: 950;
+    color: rgba(255,255,255,.78);
+    font-size: 12px;
+    margin-bottom: 6px;
+  }
+  .slotWrap { display:flex; flex-direction:column; gap:6px; }
+
+  .ok { border-color: rgba(34,197,94,.95) !important; background: rgba(34,197,94,.12) !important; }
+  .bad { border-color: rgba(239,68,68,.95) !important; background: rgba(239,68,68,.12) !important; }
+
+  .toast { min-height: 22px; margin-top: 10px; font-weight: 950; }
+  .small { font-size: 12px; color: rgba(255,255,255,.74); margin-top: 8px; }
+  .kbd { padding:2px 8px; border-radius:999px; background: rgba(255,255,255,.14); font-weight:900; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1 id="title">Sequence Sprint! (Days & Months)</h1>
+      <div class="sub" id="subtitle">Drag & drop to build the correct order • Timed challenge • Pronunciation</div>
+    </div>
+    <div class="bar">
+      <select id="modeSel" aria-label="Mode">
+        <option value="days" selected>Days of the Week</option>
+        <option value="months">Months of the Year</option>
+      </select>
+      <select id="langSel" aria-label="Language">
+        <option value="en" selected>EN</option>
+        <option value="ja">日本語</option>
+      </select>
+      <select id="gameSel" aria-label="Game type">
+        <option value="practice" selected>Practice</option>
+        <option value="timed">Timed Challenge</option>
+      </select>
+      <input id="timeInput" type="number" min="30" max="300" step="10" value="90" aria-label="Seconds" title="Seconds (Timed Challenge)" />
+      <button id="startBtn">Start</button>
+      <button id="checkBtn" class="secondary" disabled>Check</button>
+      <button id="resetBtn" class="secondary" disabled>Reset</button>
+      <button id="speakPromptBtn" class="secondary" disabled>🔊 Prompt</button>
+    </div>
+  </header>
+
+  <div class="panel">
+    <div class="hud">
+      <div class="pill"><span id="scoreLabel">Score</span>: <span id="score">0</span></div>
+      <div class="pill"><span id="accuracyLabel">Accuracy</span>: <span id="acc">—</span></div>
+      <div class="pill"><span id="timeLabel">Time</span>: <span id="time">—</span></div>
+      <div class="pill"><span id="movesLabel">Moves</span>: <span id="moves">0</span></div>
+    </div>
+
+    <div class="promptRow">
+      <div style="flex:1; min-width: 280px;">
+        <p class="prompt" id="prompt">Press Start</p>
+        <p class="instruction" id="instruction">Drag items into the slots in the correct order. Click 🔊 on any card for pronunciation.</p>
+      </div>
+      <div style="text-align:right; min-width: 280px;">
+        <div class="small" id="teacherTip">Teacher tip: For 12-year-olds, use Timed Challenge at 90–120 seconds, then shorten.</div>
+        <div class="small">Keyboard (desktop): <span class="kbd">Space</span> pause/resume • <span class="kbd">R</span> restart</div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="zone">
+        <div class="zoneTitle">
+          <div id="bankTitle">Word Bank</div>
+          <span id="bankHint">Drag from here →</span>
+        </div>
+        <div class="bank" id="bank"></div>
+        <div class="small" id="bankSmall">Tip: If you change your mind, drag a card back into the Word Bank.</div>
+      </div>
+
+      <div class="zone">
+        <div class="zoneTitle">
+          <div id="slotsTitle">Order Slots</div>
+          <span id="slotsHint">Drop here ✓</span>
+        </div>
+        <div class="slots days" id="slots"></div>
+        <div class="small" id="slotsSmall">You can swap cards by dropping onto an occupied slot.</div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  // ------------------ Data ------------------
+  const DAYS = [
+    {en:"Monday",    ja:"月ようび"},
+    {en:"Tuesday",   ja:"火ようび"},
+    {en:"Wednesday", ja:"水ようび"},
+    {en:"Thursday",  ja:"木ようび"},
+    {en:"Friday",    ja:"金ようび"},
+    {en:"Saturday",  ja:"土ようび"},
+    {en:"Sunday",    ja:"日ようび"}
+  ];
+
+  const MONTHS = [
+    {en:"January",   ja:"1月"},
+    {en:"February",  ja:"2月"},
+    {en:"March",     ja:"3月"},
+    {en:"April",     ja:"4月"},
+    {en:"May",       ja:"5月"},
+    {en:"June",      ja:"6月"},
+    {en:"July",      ja:"7月"},
+    {en:"August",    ja:"8月"},
+    {en:"September", ja:"9月"},
+    {en:"October",   ja:"10月"},
+    {en:"November",  ja:"11月"},
+    {en:"December",  ja:"12月"}
+  ];
+
+  const UI = {
+    en: {
+      title: "Sequence Sprint! (Days & Months)",
+      subtitle: "Drag & drop to build the correct order • Timed challenge • Pronunciation",
+      days: "Days of the Week",
+      months: "Months of the Year",
+      practice: "Practice",
+      timed: "Timed Challenge",
+      start: "Start",
+      check: "Check",
+      reset: "Reset",
+      promptBtn: "🔊 Prompt",
+      pressStart: "Press Start",
+      instr: "Drag items into the slots in the correct order. Click 🔊 on any card for pronunciation.",
+      bankTitle: "Word Bank",
+      bankHint: "Drag from here →",
+      bankSmall: "Tip: If you change your mind, drag a card back into the Word Bank.",
+      slotsTitle: "Order Slots",
+      slotsHint: "Drop here ✓",
+      slotsSmall: "You can swap cards by dropping onto an occupied slot.",
+      score: "Score",
+      accuracy: "Accuracy",
+      time: "Time",
+      moves: "Moves",
+      teacherTip: "Teacher tip: For 12-year-olds, use Timed Challenge at 90–120 seconds, then shorten.",
+      promptDays: "Build the days in order (Monday to Sunday).",
+      promptMonths: "Build the months in order (January to December).",
+      correctAll: "✅ Perfect order!",
+      notYet: "❌ Not yet — fix the red slots.",
+      timeUp: "⏱ Time! Click Check to see your accuracy.",
+      paused: "Paused",
+      resumed: "Resumed"
+    },
+    ja: {
+      title: "順番スプリント（曜日＆月）",
+      subtitle: "ドラッグ＆ドロップで正しい順番へ • タイムチャレンジ • 発音",
+      days: "曜日",
+      months: "月",
+      practice: "練習",
+      timed: "タイム",
+      start: "スタート",
+      check: "チェック",
+      reset: "リセット",
+      promptBtn: "🔊 もんだい",
+      pressStart: "スタートをおしてね",
+      instr: "カードをドラッグして、正しい順番のスロットに入れよう。カードの🔊で発音。",
+      bankTitle: "カード",
+      bankHint: "ここからドラッグ →",
+      bankSmall: "やり直したいときは、カードを上（カード）に戻せます。",
+      slotsTitle: "順番スロット",
+      slotsHint: "ここにドロップ ✓",
+      slotsSmall: "入っているスロットにドロップすると、入れ替えできます。",
+      score: "スコア",
+      accuracy: "正解率",
+      time: "のこり",
+      moves: "操作回数",
+      teacherTip: "先生用：12歳なら 90〜120秒から始めて、慣れたら短く。",
+      promptDays: "曜日を順番に（Monday → Sunday）。",
+      promptMonths: "月を順番に（January → December）。",
+      correctAll: "✅ ぜんぶ正しい！",
+      notYet: "❌ まだ。赤いところを直そう。",
+      timeUp: "⏱ 時間！チェックで正解率を見よう。",
+      paused: "一時停止",
+      resumed: "再開"
+    }
+  };
+
+  // ------------------ DOM ------------------
+  const el = {
+    title: document.getElementById("title"),
+    subtitle: document.getElementById("subtitle"),
+    modeSel: document.getElementById("modeSel"),
+    langSel: document.getElementById("langSel"),
+    gameSel: document.getElementById("gameSel"),
+    timeInput: document.getElementById("timeInput"),
+    startBtn: document.getElementById("startBtn"),
+    checkBtn: document.getElementById("checkBtn"),
+    resetBtn: document.getElementById("resetBtn"),
+    speakPromptBtn: document.getElementById("speakPromptBtn"),
+
+    scoreLabel: document.getElementById("scoreLabel"),
+    accuracyLabel: document.getElementById("accuracyLabel"),
+    timeLabel: document.getElementById("timeLabel"),
+    movesLabel: document.getElementById("movesLabel"),
+
+    score: document.getElementById("score"),
+    acc: document.getElementById("acc"),
+    time: document.getElementById("time"),
+    moves: document.getElementById("moves"),
+
+    prompt: document.getElementById("prompt"),
+    instruction: document.getElementById("instruction"),
+    teacherTip: document.getElementById("teacherTip"),
+
+    bankTitle: document.getElementById("bankTitle"),
+    bankHint: document.getElementById("bankHint"),
+    bankSmall: document.getElementById("bankSmall"),
+
+    slotsTitle: document.getElementById("slotsTitle"),
+    slotsHint: document.getElementById("slotsHint"),
+    slotsSmall: document.getElementById("slotsSmall"),
+
+    bank: document.getElementById("bank"),
+    slots: document.getElementById("slots"),
+    toast: document.getElementById("toast")
+  };
+
+  // ------------------ State ------------------
+  let lang = "en";
+  let mode = "days";
+  let gameType = "practice";
+  let list = DAYS;           // correct order reference
+  let shuffled = [];         // shuffled cards to place
+
+  let started = false;
+  let paused = false;
+
+  let score = 0;
+  let moves = 0;
+  let timer = null;
+  let timeLeft = 0;
+
+  // Touch dragging (iPad-friendly): custom "ghost" drag
+  let dragging = null;       // {el, id, from}
+  let ghost = null;
+
+  // ------------------ Utils ------------------
+  function t(key){ return UI[lang][key]; }
+
+  function speak(text) {
+    if (!("speechSynthesis" in window)) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "en-US";
+    u.rate = 0.92;
+    u.pitch = 1.05;
+    window.speechSynthesis.speak(u);
+  }
+
+  function shuffle(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
+  function setToast(msg, color = "") {
+    el.toast.textContent = msg;
+    el.toast.style.color = color || "#fff";
+  }
+
+  function updateHud() {
+    el.score.textContent = String(score);
+    el.moves.textContent = String(moves);
+    el.acc.textContent = started ? computeAccuracyText() : "—";
+    el.time.textContent = (gameType === "timed" && started) ? String(timeLeft) : "—";
+  }
+
+  function computeAccuracy() {
+    const slots = [...el.slots.querySelectorAll(".slot")];
+    let correct = 0, filled = 0;
+    slots.forEach((slot, idx) => {
+      const card = slot.querySelector(".card");
+      if (card) {
+        filled++;
+        const id = card.dataset.id;
+        if (id === String(idx)) correct++;
+      }
+    });
+    return {correct, total: slots.length, filled};
+  }
+
+  function computeAccuracyText() {
+    const a = computeAccuracy();
+    return `${a.correct}/${a.total}`;
+  }
+
+  function applyLanguage() {
+    el.title.textContent = t("title");
+    el.subtitle.textContent = t("subtitle");
+
+    el.modeSel.options[0].textContent = t("days");
+    el.modeSel.options[1].textContent = t("months");
+
+    el.gameSel.options[0].textContent = t("practice");
+    el.gameSel.options[1].textContent = t("timed");
+
+    el.startBtn.textContent = t("start");
+    el.checkBtn.textContent = t("check");
+    el.resetBtn.textContent = t("reset");
+    el.speakPromptBtn.textContent = t("promptBtn");
+
+    el.scoreLabel.textContent = t("score");
+    el.accuracyLabel.textContent = t("accuracy");
+    el.timeLabel.textContent = t("time");
+    el.movesLabel.textContent = t("moves");
+
+    el.instruction.textContent = t("instr");
+    el.teacherTip.textContent = t("teacherTip");
+
+    el.bankTitle.textContent = t("bankTitle");
+    el.bankHint.textContent = t("bankHint");
+    el.bankSmall.textContent = t("bankSmall");
+
+    el.slotsTitle.textContent = t("slotsTitle");
+    el.slotsHint.textContent = t("slotsHint");
+    el.slotsSmall.textContent = t("slotsSmall");
+
+    el.prompt.textContent = started ? currentPromptText() : t("pressStart");
+    // Re-render labels on existing cards (so JP/EN toggle updates)
+    refreshCardLabels();
+  }
+
+  function currentPromptText() {
+    if (mode === "days") return t("promptDays");
+    return t("promptMonths");
+  }
+
+  function setModeData() {
+    mode = el.modeSel.value;
+    list = (mode === "days") ? DAYS : MONTHS;
+    el.slots.className = "slots " + mode; // days or months class for grid sizing
+  }
+
+  // ------------------ Build UI ------------------
+  function makeCard(item, id) {
+    const card = document.createElement("div");
+    card.className = "card";
+    card.setAttribute("role", "button");
+    card.setAttribute("tabindex", "0");
+    card.draggable = true; // HTML5 drag (desktop)
+    card.dataset.id = String(id); // correct position index
+    card.dataset.en = item.en;
+    card.dataset.ja = item.ja;
+
+    const label = document.createElement("div");
+    label.className = "label";
+    label.textContent = (lang === "ja") ? item.en : item.en; // always show EN big
+    const sub = document.createElement("small");
+    sub.textContent = (lang === "ja") ? item.ja : ""; // JP support if selected
+
+    const sp = document.createElement("div");
+    sp.className = "speaker";
+    sp.textContent = "🔊";
+    sp.title = "Pronunciation";
+
+    card.appendChild(sp);
+    card.appendChild(label);
+    card.appendChild(sub);
+
+    // Pronunciation click (tap 🔊 or card)
+    card.addEventListener("click", (e) => {
+      // Don't start drag on click
+      if (!started) return;
+      if (e.target.classList.contains("speaker") || e.detail === 2) {
+        speak(card.dataset.en);
+      }
+    });
+    card.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); speak(card.dataset.en); }
+    });
+
+    // Desktop drag events
+    card.addEventListener("dragstart", (e) => {
+      if (!started || paused) { e.preventDefault(); return; }
+      e.dataTransfer.setData("text/plain", card.dataset.id);
+      // store origin
+      card.dataset.from = card.parentElement.id;
+      setTimeout(() => card.classList.add("dragging"), 0);
+    });
+    card.addEventListener("dragend", () => card.classList.remove("dragging"));
+
+    // Touch/pointer drag (works on iPad better)
+    card.addEventListener("pointerdown", (e) => {
+      if (!started || paused) return;
+      // Only start drag if user drags, not if they tap the speaker
+      if (e.target.classList.contains("speaker")) return;
+      card.setPointerCapture(e.pointerId);
+      startPointerDrag(e, card);
+    });
+
+    return card;
+  }
+
+  function refreshCardLabels() {
+    const cards = document.querySelectorAll(".card");
+    cards.forEach(card => {
+      const label = card.querySelector(".label");
+      const sub = card.querySelector("small");
+      if (label) label.textContent = card.dataset.en; // keep EN as primary
+      if (sub) sub.textContent = (lang === "ja") ? card.dataset.ja : "";
+    });
+  }
+
+  function buildSlots() {
+    el.slots.innerHTML = "";
+    list.forEach((item, idx) => {
+      const wrap = document.createElement("div");
+      wrap.className = "slotWrap";
+
+      const label = document.createElement("div");
+      label.className = "slotLabel";
+      label.textContent = `${idx+1}`;
+
+      const slot = document.createElement("div");
+      slot.className = "slot";
+      slot.dataset.pos = String(idx);
+
+      // Desktop drop events
+      slot.addEventListener("dragover", (e) => {
+        if (!started || paused) return;
+        e.preventDefault();
+        slot.classList.add("over");
+      });
+      slot.addEventListener("dragleave", () => slot.classList.remove("over"));
+      slot.addEventListener("drop", (e) => {
+        if (!started || paused) return;
+        e.preventDefault();
+        slot.classList.remove("over");
+        const id = e.dataTransfer.getData("text/plain");
+        const card = document.querySelector(`.card[data-id="${id}"]`);
+        if (card) dropCardIntoSlot(card, slot);
+      });
+
+      wrap.appendChild(label);
+      wrap.appendChild(slot);
+      el.slots.appendChild(wrap);
+    });
+
+    // Make bank a drop target too
+    el.bank.addEventListener("dragover", (e) => { if(started && !paused) e.preventDefault(); });
+    el.bank.addEventListener("drop", (e) => {
+      if (!started || paused) return;
+      e.preventDefault();
+      const id = e.dataTransfer.getData("text/plain");
+      const card = document.querySelector(`.card[data-id="${id}"]`);
+      if (card) dropCardIntoBank(card);
+    });
+  }
+
+  function buildBank() {
+    el.bank.innerHTML = "";
+    shuffled.forEach(({item, id}) => {
+      el.bank.appendChild(makeCard(item, id));
+    });
+
+    // Pointer drag end target detection (for touch)
+    el.bank.dataset.dropzone = "bank";
+  }
+
+  function startGame() {
+    setModeData();
+    gameType = el.gameSel.value;
+    lang = el.langSel.value;
+
+    score = 0;
+    moves = 0;
+    paused = false;
+    started = true;
+    setToast("");
+
+    // Make shuffled list with ids referencing correct positions
+    const pairs = list.map((item, idx) => ({item, id: idx}));
+    shuffled = shuffle([...pairs]);
+
+    buildSlots();
+    buildBank();
+
+    el.prompt.textContent = currentPromptText();
+    applyLanguage();
+
+    el.checkBtn.disabled = false;
+    el.resetBtn.disabled = false;
+    el.speakPromptBtn.disabled = false;
+
+    // Timer
+    if (timer) clearInterval(timer);
+    if (gameType === "timed") {
+      timeLeft = Number(el.timeInput.value || 90);
+      timer = setInterval(() => {
+        if (!started || paused) return;
+        timeLeft -= 1;
+        if (timeLeft <= 0) {
+          timeLeft = 0;
+          clearInterval(timer);
+          timer = null;
+          setToast(t("timeUp"), "#fde68a");
+        }
+        updateHud();
+      }, 1000);
+    } else {
+      timeLeft = 0;
+    }
+
+    updateHud();
+    speakPrompt();
+  }
+
+  function resetGame() {
+    if (!started) return;
+    startGame();
+  }
+
+  function speakPrompt() {
+    if (!started) return;
+    speak(el.prompt.textContent);
+  }
+
+  function togglePause() {
+    if (!started) return;
+    paused = !paused;
+    setToast(paused ? t("paused") : t("resumed"), paused ? "#93c5fd" : "#86efac");
+  }
+
+  // ------------------ Drop logic ------------------
+  function dropCardIntoSlot(card, slot) {
+    // Swap if slot already occupied
+    const existing = slot.querySelector(".card");
+    const fromParent = card.parentElement;
+
+    if (existing && existing !== card) {
+      // Put existing back to where the dragged card came from
+      if (fromParent === el.bank) {
+        el.bank.appendChild(existing);
+      } else {
+        fromParent.appendChild(existing);
+      }
+    }
+
+    // Move card into slot
+    slot.appendChild(card);
+    moves += 1;
+    updateHud();
+  }
+
+  function dropCardIntoBank(card) {
+    el.bank.appendChild(card);
+    moves += 1;
+    updateHud();
+  }
+
+  // ------------------ Checking / feedback ------------------
+  function clearSlotFeedback() {
+    const slots = el.slots.querySelectorAll(".slot");
+    slots.forEach(slot => {
+      slot.classList.remove("ok", "bad");
+    });
+  }
+
+  function checkOrder() {
+    if (!started) return;
+    clearSlotFeedback();
+    const slots = [...el.slots.querySelectorAll(".slot")];
+
+    let allFilled = true;
+    let allCorrect = true;
+
+    slots.forEach((slot, idx) => {
+      const card = slot.querySelector(".card");
+      if (!card) { allFilled = false; allCorrect = false; slot.classList.add("bad"); return; }
+      const correctId = String(idx);
+      if (card.dataset.id === correctId) {
+        slot.classList.add("ok");
+      } else {
+        slot.classList.add("bad");
+        allCorrect = false;
+      }
+    });
+
+    const a = computeAccuracy();
+    // Scoring: accuracy-based + time bonus (for 12-year-old challenge)
+    if (gameType === "timed") {
+      // In timed mode, allow multiple checks; score = best check so far
+      const base = a.correct * 10;
+      const timeBonus = Math.min(200, timeLeft * 2);
+      const movePenalty = Math.min(150, Math.max(0, moves - a.total) * 2);
+      const newScore = Math.max(0, base + timeBonus - movePenalty);
+      score = Math.max(score, newScore);
+    } else {
+      // Practice: just track best accuracy as score
+      score = Math.max(score, a.correct * 10);
+    }
+    updateHud();
+
+    if (allCorrect) {
+      setToast(t("correctAll"), "#86efac");
+      speak("Great job!");
+    } else {
+      setToast(t("notYet"), "#fca5a5");
+    }
+  }
+
+  // ------------------ Pointer drag for touch ------------------
+  function startPointerDrag(e, card) {
+    dragging = { card };
+    const rect = card.getBoundingClientRect();
+    const offsetX = e.clientX - rect.left;
+    const offsetY = e.clientY - rect.top;
+
+    // create ghost
+    ghost = card.cloneNode(true);
+    ghost.style.position = "fixed";
+    ghost.style.zIndex = "9999";
+    ghost.style.pointerEvents = "none";
+    ghost.style.opacity = "0.92";
+    ghost.style.transform = "scale(1.02)";
+    document.body.appendChild(ghost);
+
+    // hide original while dragging
+    card.style.opacity = "0.2";
+
+    function moveGhost(clientX, clientY) {
+      ghost.style.left = (clientX - offsetX) + "px";
+      ghost.style.top  = (clientY - offsetY) + "px";
+    }
+    moveGhost(e.clientX, e.clientY);
+
+    function onMove(ev) {
+      if (!dragging) return;
+      moveGhost(ev.clientX, ev.clientY);
+      // highlight slot under pointer
+      const drop = findDropTarget(ev.clientX, ev.clientY);
+      highlightDrop(drop);
+    }
+
+    function onUp(ev) {
+      if (!dragging) return;
+      const drop = findDropTarget(ev.clientX, ev.clientY);
+      highlightDrop(null);
+      finishPointerDrop(drop);
+      cleanup();
+    }
+
+    function cleanup() {
+      card.style.opacity = "1";
+      if (ghost) { ghost.remove(); ghost = null; }
+      dragging = null;
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+    }
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+  }
+
+  function allDropTargets() {
+    const slots = [...el.slots.querySelectorAll(".slot")];
+    return [el.bank, ...slots];
+  }
+
+  function findDropTarget(clientX, clientY) {
+    const targets = allDropTargets();
+    for (const target of targets) {
+      const r = target.getBoundingClientRect();
+      if (clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom) {
+        return target;
+      }
+    }
+    return null;
+  }
+
+  function highlightDrop(target) {
+    // remove
+    el.slots.querySelectorAll(".slot").forEach(s => s.classList.remove("over"));
+    if (!target) return;
+    if (target.classList && target.classList.contains("slot")) target.classList.add("over");
+  }
+
+  function finishPointerDrop(target) {
+    if (!target || !dragging) return;
+    const card = dragging.card;
+
+    if (target === el.bank) {
+      dropCardIntoBank(card);
+      return;
+    }
+    if (target.classList && target.classList.contains("slot")) {
+      dropCardIntoSlot(card, target);
+    }
+  }
+
+  // ------------------ Events ------------------
+  el.startBtn.addEventListener("click", startGame);
+  el.resetBtn.addEventListener("click", resetGame);
+  el.checkBtn.addEventListener("click", checkOrder);
+  el.speakPromptBtn.addEventListener("click", speakPrompt);
+
+  el.modeSel.addEventListener("change", () => { if (started) startGame(); else { setModeData(); } });
+  el.gameSel.addEventListener("change", () => { if (started) startGame(); });
+  el.langSel.addEventListener("change", () => { lang = el.langSel.value; applyLanguage(); updateHud(); });
+
+  window.addEventListener("keydown", (e) => {
+    if (e.code === "Space") { e.preventDefault(); togglePause(); }
+    if (e.key.toLowerCase() === "r") { e.preventDefault(); resetGame(); }
+  });
+
+  // Init
+  setModeData();
+  lang = el.langSel.value;
+  applyLanguage();
+  updateHud();
+})();
+</script>
+</body>
+</html>
